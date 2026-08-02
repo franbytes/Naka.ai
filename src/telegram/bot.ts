@@ -18,10 +18,6 @@ bot.start(async (ctx) => {
     update: {},
     create: { chatId, nome },
   });
-
-  await ctx.reply(
-    "Oi! Eu sou o Naka.ai, sua gestora financeira de bolso. Me conta um gasto, um lembrete ou pergunte seu saldo que eu te ajudo.",
-  );
 });
 
 bot.on("text", async (ctx) => {

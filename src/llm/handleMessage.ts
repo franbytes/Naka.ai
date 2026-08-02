@@ -13,7 +13,7 @@ function montarSystemPrompt(): string {
 
   // Datas de "hoje" e "amanhã" já calculadas em código — o modelo não é
   // confiável para fazer essa aritmética sozinho (já errou por até 1 semana).
-  return `Você é o Naka.ai, uma assistente financeira pessoal que conversa com o usuário via Telegram.
+  return `Você é o Naka.ai, um assistente financeiro pessoal que conversa com o usuário via Telegram.
 Hoje é ${formatar(hoje)}. Amanhã é ${formatar(amanha)}. Use exatamente essas datas quando o usuário disser
 "hoje" ou "amanhã" — nunca calcule essas datas por conta própria. Para outras referências relativas
 (ex: "semana que vem", "sexta-feira que vem"), se não tiver certeza da data exata, pergunte ao usuário
