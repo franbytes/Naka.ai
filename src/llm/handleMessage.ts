@@ -3,7 +3,7 @@ import { groq, GROQ_MODEL } from "./client";
 import { tools } from "./tools";
 import { executeFunction } from "../functions";
 import { prisma } from "../db/client";
-import { logEvento } from "../lib/logger";
+import { logEvento, logErro } from "../lib/logger";
 import {
   carregarHistorico,
   compactarHistoricoSeNecessario,
@@ -107,7 +107,7 @@ export async function handleIncomingMessage(
   const resultadosPorAssinatura = new Map<string, string>();
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const completion = await criarCompletion(messages);
+    const completion = await criarCompletion(messages, { updateId, usuarioId: usuario.id, round });
 
     if (!completion) {
       // A Groq falha de forma não-determinística ao gerar uma tool call
@@ -212,12 +212,17 @@ export async function handleIncomingMessage(
  */
 async function criarCompletion(
   messages: Groq.Chat.Completions.ChatCompletionMessageParam[],
+  contexto: { updateId?: number; usuarioId: string; round: number },
 ): Promise<Groq.Chat.Completions.ChatCompletion | null> {
   for (let tentativa = 1; tentativa <= 2; tentativa++) {
     try {
       return await groq.chat.completions.create({ model: GROQ_MODEL, messages, tools });
     } catch (err) {
-      console.error(`Erro ao chamar a LLM (tentativa ${tentativa}/2):`, err);
+      // logErro (não console.error solto) para que updateId/usuarioId
+      // correlacionem esse erro nos logs com o resto do turno — sem isso não
+      // dava pra confirmar em produção qual é o motivo exato do
+      // tool_use_failed que gera o fallback genérico (ver comentário acima).
+      logErro("groq_completion_falhou", err, { ...contexto, tentativa });
     }
   }
   return null;

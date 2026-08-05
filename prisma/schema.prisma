@@ -84,6 +84,26 @@ model Lembrete {
   @@map("lembretes")
 }
 
+// Trava de idempotência por update do Telegram (ver achado #1 da revisão de
+// 2026-08-05): bot.webhookCallback só responde 200 ao Telegram depois que
+// handleIncomingMessage termina (até 5 rounds de Groq + gravações). Se isso
+// passar do timeout de entrega do Telegram, ele reenvia o mesmo update_id, e
+// sem essa trava o turno inteiro processava de novo — LLM incluída — gerando
+// uma segunda resposta de texto quase-idêntica pro usuário. dedupTransacao.ts
+// evita duplicar a transação no banco, mas não evita o reprocessamento nem a
+// segunda mensagem.
+//
+// updateId é único por bot (não por chat), então a constraint sozinha basta
+// como trava: inserir aqui falha com violação de unique se o update já está
+// em processamento ou já foi concluído, e é isso que sinaliza "pula este".
+model UpdateProcessado {
+  updateId  Int      @id @map("update_id")
+  chatId    String   @map("chat_id")
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  @@map("updates_processados")
+}
+
 model MensagemLog {
   id                  String        @id @default(uuid())
   usuarioId           String?       @map("usuario_id")

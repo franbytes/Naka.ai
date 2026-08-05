@@ -1,4 +1,5 @@
 import { Telegraf } from "telegraf";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../db/client";
 import { handleIncomingMessage } from "../llm/handleMessage";
 import { registrarMensagemAssistente } from "../llm/historico";
@@ -62,6 +63,19 @@ bot.on("text", async (ctx) => {
   const texto = ctx.message.text;
   const updateId = ctx.update.update_id;
 
+  // bot.webhookCallback só responde 200 ao Telegram depois que este handler
+  // termina — e handleIncomingMessage pode levar vários segundos (até 5
+  // rounds de Groq, cada um com retry, mais gravações no banco). Se isso
+  // passar do timeout de entrega que o Telegram tolera, ele reenvia o mesmo
+  // update_id. Reivindica o update_id aqui, antes de qualquer processamento:
+  // se a inserção falhar por violação de unicidade, é porque este update já
+  // está em processamento ou já foi concluído — ignora o reenvio em vez de
+  // rodar o turno (LLM incluída) de novo e mandar uma segunda resposta.
+  if (await updateJaReivindicado(updateId, chatId)) {
+    logEvento("update_duplicado_ignorado", { updateId, chatId, texto });
+    return;
+  }
+
   const usuario = await garantirOnboarding(chatId, ctx.from?.first_name);
 
   // A mensagem do usuário é gravada dentro de handleIncomingMessage, junto
@@ -81,6 +95,23 @@ bot.on("text", async (ctx) => {
     }
   }
 });
+
+/**
+ * Reivindica um update_id inserindo-o em updates_processados. Retorna `true`
+ * se o update já tinha sido reivindicado antes (reenvio do Telegram — deve
+ * ser ignorado) e `false` se esta é a primeira vez (deve prosseguir).
+ */
+async function updateJaReivindicado(updateId: number, chatId: string): Promise<boolean> {
+  try {
+    await prisma.updateProcessado.create({ data: { updateId, chatId } });
+    return false;
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return true;
+    }
+    throw err;
+  }
+}
 
 /**
  * Envia uma mensagem para o usuário no Telegram. Não grava em mensagens_log —
