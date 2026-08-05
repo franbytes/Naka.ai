@@ -35,6 +35,77 @@ export const tools: Groq.Chat.Completions.ChatCompletionTool[] = [
   {
     type: "function",
     function: {
+      name: "registrar_transacoes",
+      description:
+        "Registra várias transações (gastos e/ou receitas) de uma vez só. Use quando o usuário pedir para " +
+        "dividir ou derivar um valor em mais de uma categoria na mesma mensagem (ex: '10% para dízimo e 45% " +
+        "para moradia') — evita chamar registrar_transacao repetidamente para cada item.",
+      parameters: {
+        type: "object",
+        properties: {
+          transacoes: {
+            type: "array",
+            description: "Lista de transações a registrar nessa mesma chamada",
+            items: {
+              type: "object",
+              properties: {
+                tipo: {
+                  type: "string",
+                  enum: ["GASTO", "RECEITA"],
+                  description: "Se é um gasto (saída) ou receita (entrada) de dinheiro",
+                },
+                valor: {
+                  type: "number",
+                  description: "Valor da transação em reais, sempre positivo",
+                },
+                categoria: {
+                  type: "string",
+                  description: "Categoria da transação, ex: alimentação, transporte, salário, lazer",
+                },
+                descricao: {
+                  type: "string",
+                  description: "Descrição curta e opcional da transação",
+                },
+                data: {
+                  type: "string",
+                  description: "Data da transação no formato ISO 8601. Se omitido, usa a data atual.",
+                },
+              },
+              required: ["tipo", "valor", "categoria"],
+            },
+          },
+        },
+        required: ["transacoes"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "calcular_percentual",
+      description:
+        "Calcula um percentual sobre um valor base (ex: 10% de R$ 2.455,00). Use SEMPRE que precisar aplicar " +
+        "um percentual ou fração sobre um valor conhecido (ex: saldo consultado) em vez de calcular de cabeça " +
+        "— essa conta já saiu errada antes mesmo em casos simples.",
+      parameters: {
+        type: "object",
+        properties: {
+          base: {
+            type: "number",
+            description: "Valor base em reais sobre o qual o percentual será aplicado",
+          },
+          percentual: {
+            type: "number",
+            description: "Percentual a aplicar, ex: 10 para 10%, 45 para 45%",
+          },
+        },
+        required: ["base", "percentual"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "criar_lembrete",
       description: "Cria um lembrete ou compromisso para o usuário em uma data e hora específicas.",
       parameters: {

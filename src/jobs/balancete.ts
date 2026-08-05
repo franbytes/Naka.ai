@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import { prisma } from "../db/client";
 import { enviarMensagem } from "../telegram/bot";
+import { registrarMensagemAssistente } from "../llm/historico";
 
 /**
  * 1x por dia, verifica quais usuários têm dia_envio_balancete igual ao dia
@@ -30,6 +31,7 @@ export async function enviarBalancetesDoDia(): Promise<void> {
   for (const usuario of usuarios) {
     const balancete = await gerarBalanceteMensal(usuario.id);
     await enviarMensagem(usuario.chatId, balancete);
+    await registrarMensagemAssistente(usuario.id, usuario.chatId, balancete);
   }
 }
 
