@@ -12,9 +12,10 @@ enum TipoTransacao {
   RECEITA
 }
 
-enum DirecaoMensagem {
-  ENTRADA
-  SAIDA
+enum PapelMensagem {
+  USUARIO
+  ASSISTENTE
+  FERRAMENTA
 }
 
 model Usuario {
@@ -22,6 +23,13 @@ model Usuario {
   chatId              String    @unique @map("chat_id")
   nome                String?
   diaEnvioBalancete   Int?      @map("dia_envio_balancete")
+  // Controla a saudação de onboarding — ela só pode ser enviada uma vez, seja
+  // via /start ou no primeiro contato por texto livre (SPEC-001, 5.3.1).
+  onboardingEnviado   Boolean   @default(false) @map("onboarding_enviado")
+  // Resumo rolante da conversa, gerado quando o histórico cru passa de 40
+  // mensagens (SPEC-001, 5.1) — evita que a janela de contexto cresça sem
+  // limite, sem descartar o que já foi conversado.
+  resumoConversa      String?   @map("resumo_conversa")
   criadoEm            DateTime  @default(now()) @map("criado_em")
 
   categorias          Categoria[]
@@ -77,14 +85,23 @@ model Lembrete {
 }
 
 model MensagemLog {
-  id          String          @id @default(uuid())
-  usuarioId   String?         @map("usuario_id")
-  chatId      String          @map("chat_id")
-  direcao     DirecaoMensagem
-  conteudo    String
-  criadoEm    DateTime        @default(now()) @map("criado_em")
+  id                  String        @id @default(uuid())
+  usuarioId           String?       @map("usuario_id")
+  chatId              String        @map("chat_id")
+  papel               PapelMensagem
+  // Nulo quando a mensagem do assistente contém só tool_calls (sem texto).
+  conteudo            String?
+  // Array de tool_calls do SDK da Groq, gravado quando papel = ASSISTENTE e
+  // o modelo pediu para chamar ferramentas nessa rodada.
+  ferramentasChamadas Json?         @map("ferramentas_chamadas")
+  // Preenchidos quando papel = FERRAMENTA, para casar a resposta com o
+  // tool_call correspondente ao montar o histórico de volta para a Groq.
+  ferramentaChamadaId String?       @map("ferramenta_chamada_id")
+  nomeFerramenta      String?       @map("nome_ferramenta")
+  criadoEm            DateTime      @default(now()) @map("criado_em")
 
   usuario     Usuario?        @relation(fields: [usuarioId], references: [id])
 
+  @@index([usuarioId, criadoEm])
   @@map("mensagens_log")
 }

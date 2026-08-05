@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import { prisma } from "../db/client";
 import { enviarMensagem } from "../telegram/bot";
+import { registrarMensagemAssistente } from "../llm/historico";
 
 /**
  * A cada minuto, verifica se há lembretes cuja data/hora já chegou e ainda
@@ -25,7 +26,9 @@ export async function enviarLembretesPendentes(): Promise<void> {
   });
 
   for (const lembrete of lembretes) {
-    await enviarMensagem(lembrete.usuario.chatId, `⏰ Lembrete: ${lembrete.descricao}`);
+    const texto = `⏰ Lembrete: ${lembrete.descricao}`;
+    await enviarMensagem(lembrete.usuario.chatId, texto);
+    await registrarMensagemAssistente(lembrete.usuarioId, lembrete.usuario.chatId, texto);
 
     await prisma.lembrete.update({
       where: { id: lembrete.id },
